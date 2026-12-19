@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: gkaras-robotics-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: JSONBIN_MASTER_KEY
+        sync: false
+      - key: JSONBIN_BIN_ID
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false
