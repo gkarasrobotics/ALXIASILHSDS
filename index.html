@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Σύστημα Καταχώρησης - GKARAS ROBOTICS</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+body { background: linear-gradient(135deg, #0a0515 0%, #1a0a2e 50%, #0a0515 100%); color: #fff; min-height: 100vh; overflow-x: hidden; }
+
+.login-screen { position: fixed; inset: 0; background: linear-gradient(135deg, #0a0515 0%, #1a0a2e 50%, #0a0515 100%); display: flex; align-items: center; justify-content: center; z-index: 5000; padding: 20px; }
+.login-box { background: rgba(26, 10, 46, 0.95); border: 3px solid #a855f7; border-radius: 20px; padding: 40px 30px; max-width: 420px; width: 100%; text-align: center; animation: glow 2s ease-in-out infinite alternate; }
+@keyframes glow { from { box-shadow: 0 0 40px rgba(168, 85, 247, 0.4), inset 0 0 20px rgba(168, 85, 247, 0.1); } to { box-shadow: 0 0 70px rgba(168, 85, 247, 0.7), inset 0 0 40px rgba(168, 85, 247, 0.2); } }
+.login-box h1 { font-size: 30px; margin-bottom: 8px; background: linear-gradient(90deg, #a855f7, #fbbf24, #3b82f6, #22c55e, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-weight: 900; letter-spacing: 1px; }
+.login-box .sub { color: #c084fc; font-size: 12px; margin-bottom: 25px; letter-spacing: 2px; }
+.login-box input[type="password"], .login-box input[type="text"] { width: 100%; padding: 15px; font-size: 22px; text-align: center; background: #0a0515; color: #fff; border: 2px solid #a855f7; border-radius: 12px; margin-bottom: 15px; letter-spacing: 8px; transition: all 0.3s; }
+.login-box input:focus { outline: none; border-color: #fbbf24; box-shadow: 0 0 20px rgba(251, 191, 36, 0.5); }
+.login-box button.login-btn { width: 100%; padding: 15px; font-size: 16px; font-weight: bold; background: linear-gradient(90deg, #a855f7, #ec4899); color: #fff; border: none; border-radius: 12px; cursor: pointer; letter-spacing: 1px; transition: all 0.2s; font-family: inherit; }
+.login-box button.login-btn:hover { transform: scale(1.03); box-shadow: 0 0 25px rgba(168, 85, 247, 0.7); }
+.login-box button.login-btn:active { transform: scale(0.98); }
+.login-box .err { color: #ef4444; font-size: 14px; margin-top: 14px; min-height: 20px; font-weight: bold; }
+.login-box .hint { color: #888; font-size: 11px; margin-top: 15px; line-height: 1.6; }
+.login-box .show-pw { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 15px; font-size: 12px; color: #c084fc; cursor: pointer; user-select: none; }
+.login-box .show-pw input { width: auto !important; padding: 0 !important; margin: 0 !important; font-size: 14px !important; letter-spacing: 0 !important; }
+.login-box .reset-btn { margin-top: 12px; padding: 8px 16px; font-size: 11px; background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #f87171; border-radius: 8px; cursor: pointer; font-family: inherit; }
+.login-box .reset-btn:hover { background: rgba(239, 68, 68, 0.4); }
+.login-box .debug-info { margin-top: 10px; font-size: 10px; color: #666; font-family: monospace; }
+
+/* ==== REST OF APP ==== */
+header { background: rgba(26, 10, 46, 0.95); border-bottom: 2px solid #a855f7; padding: 14px 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 4px 25px rgba(168, 85, 247, 0.3); position: sticky; top: 0; z-index: 100; }
+header h1 { font-size: clamp(16px, 2.4vw, 22px); background: linear-gradient(90deg, #a855f7, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-weight: 900; letter-spacing: 1px; }
+.header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.role-badge { padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; letter-spacing: 1px; }
+.role-badge.user { background: linear-gradient(90deg, #3b82f6, #06b6d4); color: #fff; }
+.role-badge.admin { background: linear-gradient(90deg, #fbbf24, #f59e0b); color: #000; }
+.sync-badge { padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; background: rgba(34, 197, 94, 0.2); border: 1px solid #22c55e; color: #4ade80; }
+.sync-badge.offline { background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #f87171; }
+
+.btn { padding: 9px 16px; font-size: 13px; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; transition: all 0.2s; font-family: inherit; letter-spacing: 0.5px; }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+.btn-primary { background: linear-gradient(90deg, #a855f7, #8b5cf6); color: #fff; }
+.btn-yellow { background: linear-gradient(90deg, #fbbf24, #f59e0b); color: #000; }
+.btn-blue { background: linear-gradient(90deg, #3b82f6, #06b6d4); color: #fff; }
+.btn-green { background: linear-gradient(90deg, #22c55e, #16a34a); color: #fff; }
+.btn-red { background: linear-gradient(90deg, #ef4444, #dc2626); color: #fff; }
+.btn-pink { background: linear-gradient(90deg, #ec4899, #db2777); color: #fff; }
+.btn-sm { padding: 5px 10px; font-size: 11px; }
+
+.tab-bar { display: flex; gap: 6px; padding: 15px 22px 0; overflow-x: auto; flex-wrap: wrap; background: rgba(10, 5, 21, 0.4); }
+.tab-btn { padding: 11px 18px; font-size: 13px; font-weight: bold; background: rgba(26, 10, 46, 0.7); color: #c084fc; border: 2px solid #a855f7; border-bottom: none; border-radius: 12px 12px 0 0; cursor: pointer; transition: all 0.2s; white-space: nowrap; font-family: inherit; }
+.tab-btn:hover { background: rgba(168, 85, 247, 0.3); }
+.tab-btn.active { background: linear-gradient(180deg, #a855f7, #6d28d9); color: #fff; box-shadow: 0 -4px 20px rgba(168, 85, 247, 0.6); }
+
+.sub-tab-bar { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+.sub-tab-btn { padding: 9px 22px; font-size: 13px; font-weight: bold; background: rgba(26, 10, 46, 0.7); color: #fbbf24; border: 2px solid #fbbf24; border-radius: 25px; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+.sub-tab-btn.active { background: linear-gradient(90deg, #fbbf24, #f59e0b); color: #000; box-shadow: 0 0 20px rgba(251, 191, 36, 0.6); }
+
+main { padding: 22px; max-width: 1400px; margin: 0 auto; }
+.panel { display: none; }
+.panel.active { display: block; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+.card { background: rgba(26, 10, 46, 0.88); border: 2px solid rgba(168, 85, 247, 0.5); border-radius: 16px; padding: 22px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); margin-bottom: 20px; }
+.card h2 { color: #fbbf24; font-size: 18px; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 2px solid rgba(251, 191, 36, 0.3); display: flex; align-items: center; gap: 8px; text-shadow: 0 0 10px rgba(251, 191, 36, 0.4); }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 13px; margin-bottom: 18px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 12px; color: #c084fc; font-weight: bold; letter-spacing: 0.5px; }
+.field label .req { color: #ef4444; }
+.field input, .field textarea, .field select { padding: 11px 13px; font-size: 14px; background: rgba(10, 5, 21, 0.8); color: #fff; border: 2px solid rgba(168, 85, 247, 0.5); border-radius: 10px; font-family: inherit; transition: all 0.2s; }
+.field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: #fbbf24; box-shadow: 0 0 15px rgba(251, 191, 36, 0.4); background: rgba(10, 5, 21, 1); }
+.field textarea { min-height: 70px; resize: vertical; }
+
+.data-table-wrap { overflow-x: auto; margin-top: 12px; }
+table.data-table { width: 100%; border-collapse: collapse; background: rgba(10, 5, 21, 0.6); border-radius: 10px; overflow: hidden; font-size: 13px; }
+table.data-table th { background: linear-gradient(90deg, #a855f7, #6d28d9); color: #fff; padding: 11px 9px; text-align: left; font-weight: bold; font-size: 12px; letter-spacing: 0.5px; white-space: nowrap; }
+table.data-table td { padding: 9px; border-bottom: 1px solid rgba(168, 85, 247, 0.2); color: #fff; }
+table.data-table tr:hover td { background: rgba(168, 85, 247, 0.15); }
+table.data-table tr:last-child td { border-bottom: none; }
+table.data-table .empty { text-align: center; color: #888; padding: 28px; font-style: italic; }
+.row-num { color: #fbbf24; font-weight: bold; width: 30px; }
+
+.del-btn { background: #ef4444; color: #fff; border: none; padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 11px; transition: all 0.2s; }
+.del-btn:hover { background: #dc2626; transform: scale(1.1); }
+
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); z-index: 2000; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(8px); }
+.modal-overlay.show { display: flex; }
+.modal { background: linear-gradient(135deg, #1a0a2e, #2a1050); border: 3px solid #fbbf24; border-radius: 16px; padding: 28px; max-width: 600px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 0 50px rgba(251, 191, 36, 0.5); }
+.modal h2 { color: #fbbf24; margin-bottom: 18px; font-size: 20px; text-align: center; text-shadow: 0 0 15px rgba(251, 191, 36, 0.5); }
+.close-x { float: right; background: #ef4444; color: #fff; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 18px; font-weight: bold; margin-top: -8px; margin-right: -8px; }
+
+.info-banner { background: linear-gradient(90deg, rgba(59, 130, 246, 0.3), rgba(6, 182, 212, 0.3)); border: 2px solid #3b82f6; border-radius: 10px; padding: 11px 16px; margin-bottom: 18px; color: #93c5fd; font-size: 12.5px; line-height: 1.5; }
+
+.groups-section { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.group-card { background: rgba(10, 5, 21, 0.6); border: 2px solid rgba(251, 191, 36, 0.4); border-radius: 12px; padding: 16px; transition: all 0.2s; }
+.group-card:hover { border-color: #fbbf24; box-shadow: 0 0 20px rgba(251, 191, 36, 0.3); }
+.group-card h3 { color: #fbbf24; font-size: 15px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.group-count { background: #a855f7; color: #fff; padding: 2px 9px; border-radius: 12px; font-size: 10px; font-weight: bold; }
+
+.toast { position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, #22c55e, #16a34a); color: #fff; padding: 13px 26px; border-radius: 12px; font-weight: bold; z-index: 3000; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); animation: slideUp 0.3s ease; max-width: 90vw; }
+.toast.error { background: linear-gradient(90deg, #ef4444, #dc2626); }
+@keyframes slideUp { from { opacity: 0; transform: translate(-50%, 30px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.fatal-error { position: fixed; top: 0; left: 0; right: 0; background: #dc2626; color: #fff; padding: 15px; font-family: monospace; font-size: 13px; z-index: 9999; border-bottom: 4px solid #fff; white-space: pre-wrap; }
+
+@media (max-width: 768px) {
+  header { padding: 11px 14px; }
+  main { padding: 14px; }
+  .card { padding: 16px; }
+  .tab-btn { padding: 9px 13px; font-size: 12px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .modal { padding: 20px; }
+  .login-box { padding: 30px 20px; }
+  .login-box h1 { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+
+<div id="fatalError" class="fatal-error" style="display:none"></div>
+
+<!-- ==================== LOGIN ==================== -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-box">
+    <h1>🔐 Είσοδος</h1>
+    <div class="sub">GKARAS ROBOTICS</div>
+    <input type="password" id="loginCode" placeholder="Κωδικός" maxlength="10" autocomplete="off" inputmode="numeric">
+    <label class="show-pw"><input type="checkbox" id="showPw"> Εμφάνιση κωδικού</label>
+    <button class="login-btn" id="loginBtn" type="button">ΕΙΣΟΔΟΣ</button>
+    <div class="err" id="loginErr"></div>
+    <div class="hint">Χρήστης: <strong>7777</strong> · Διαχειριστής: <strong>9999</strong></div>
+    <button class="reset-btn" type="button" onclick="resetStorage()">🗑️ Reset αποθηκευμένων δεδομένων</button>
+    <div class="debug-info" id="debugInfo"></div>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP ==================== -->
+<div id="mainApp" style="display:none">
+  <header>
+    <h1>📋 Σύστημα Καταχώρησης</h1>
+    <div class="header-actions">
+      <span class="sync-badge" id="syncBadge">☁️ Offline</span>
+      <span class="role-badge" id="roleBadge">USER</span>
+      <button class="btn btn-sm btn-yellow" id="adminBtn" onclick="openAdmin()" style="display:none;">⚙️ Διαχείριση</button>
+      <button class="btn btn-sm btn-red" onclick="logout()">🚪 Έξοδος</button>
+    </div>
+  </header>
+  <nav class="tab-bar" id="mainTabBar"></nav>
+  <main id="mainContent"></main>
+</div>
+
+<!-- ==================== ADMIN MODAL ==================== -->
+<div id="adminModal" class="modal-overlay">
+  <div class="modal">
+    <button class="close-x" onclick="closeModal('adminModal')">×</button>
+    <h2>⚙️ Πίνακας Διαχειριστή</h2>
+    <div style="margin-bottom:16px;">
+      <button class="btn btn-primary btn-sm" onclick="showAdminSection('codes')">🔑 Κωδικοί</button>
+      <button class="btn btn-primary btn-sm" onclick="showAdminSection('cloud')">☁️ JSONBin</button>
+      <button class="btn btn-primary btn-sm" onclick="showAdminSection('groups')">📁 Ομάδες</button>
+      <button class="btn btn-primary btn-sm" onclick="showAdminSection('custom')">➕ Νέα Καρτέλα</button>
+      <button class="btn btn-primary btn-sm" onclick="showAdminSection('export')">📊 Export</button>
+    </div>
+    <div id="adminCodes" class="admin-section">
+      <h3 style="color:#fbbf24;margin-bottom:12px;">🔑 Αλλαγή Κωδικών</h3>
+      <div class="field" style="margin-bottom:10px;"><label>Κωδικός Χρήστη</label><input type="text" id="newUserCode" placeholder="π.χ. 7777"></div>
+      <div class="field" style="margin-bottom:10px;"><label>Κωδικός Διαχειριστή</label><input type="text" id="newAdminCode" placeholder="π.χ. 9999"></div>
+      <button class="btn btn-green" onclick="saveCodes()">💾 Αποθήκευση</button>
+    </div>
+    <div id="adminCloud" class="admin-section" style="display:none;">
+      <h3 style="color:#fbbf24;margin-bottom:12px;">☁️ JSONBin Ρυθμίσεις</h3>
+      <div class="info-banner">Δημιούργησε λογαριασμό στο <strong>jsonbin.io</strong> → πάρε το <strong>Master Key</strong> → βάλ' το εδώ.</div>
+      <div class="field" style="margin-bottom:10px;"><label>Master Key</label><input type="text" id="jsonbinKey" placeholder="$2a$10$..." autocomplete="off"></div>
+      <div class="field" style="margin-bottom:10px;"><label>Bin ID (προαιρετικό)</label><input type="text" id="jsonbinBin" placeholder="π.χ. 65a..." autocomplete="off"></div>
+      <button class="btn btn-green" onclick="saveCloudConfig()">💾 Αποθήκευση</button>
+      <button class="btn btn-blue" onclick="testCloud()" style="margin-left:8px;">🧪 Test</button>
+    </div>
+    <div id="adminGroups" class="admin-section" style="display:none;">
+      <h3 style="color:#fbbf24;margin-bottom:12px;">📁 Διαχείριση Ομάδων Αδειών</h3>
+      <div class="field" style="margin-bottom:10px;"><label>Υπο-κατηγορία</label><select id="groupSubCat" onchange="renderGroupManage()"><option value="pasxa">ΠΑΣΧΑ</option><option value="proto">ΠΡΩΤΟΧΡΟΝΙΑ</option></select></div>
+      <div id="groupManageList"></div>
+      <button class="btn btn-green" onclick="addGroup()">➕ Προσθήκη Ομάδας</button>
+    </div>
+    <div id="adminCustom" class="admin-section" style="display:none;">
+      <h3 style="color:#fbbf24;margin-bottom:12px;">➕ Δημιουργία Νέας Καρτέλας</h3>
+      <div class="field" style="margin-bottom:10px;"><label>Όνομα Καρτέλας</label><input type="text" id="customTabName" placeholder="π.χ. ΥΠΗΡΕΣΙΑΚΕΣ ΜΕΤΑΘΕΣΕΙΣ"></div>
+      <div id="customFieldsList"></div>
+      <button class="btn btn-blue btn-sm" onclick="addCustomField()">➕ Προσθήκη Πεδίου</button>
+      <div style="margin-top:12px;"><button class="btn btn-green" onclick="createCustomTab()">✓ Δημιουργία Καρτέλας</button></div>
+      <div style="margin-top:20px;">
+        <h4 style="color:#fbbf24;font-size:13px;margin-bottom:8px;">Υπάρχουσες Custom Καρτέλες:</h4>
+        <div id="customTabsList"></div>
+      </div>
+    </div>
+    <div id="adminExport" class="admin-section" style="display:none;">
+      <h3 style="color:#fbbf24;margin-bottom:12px;">📊 Εξαγωγή Δεδομένων</h3>
+      <button class="btn btn-green" onclick="exportAllExcel()">📊 Όλα σε Excel</button>
+      <button class="btn btn-blue" onclick="exportAllWord()" style="margin-left:8px;">📄 Όλα σε Word</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmModal" class="modal-overlay">
+  <div class="modal" style="max-width:420px;">
+    <h2 id="confirmTitle">Επιβεβαίωση</h2>
+    <p id="confirmMsg" style="text-align:center;margin-bottom:20px;font-size:14px;line-height:1.5;"></p>
+    <div style="display:flex;gap:10px;justify-content:center;">
+      <button class="btn btn-green" onclick="confirmYes()">ΝΑΙ</button>
+      <button class="btn btn-red" onclick="closeModal('confirmModal')">ΟΧΙ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ SAFE STORAGE WRAPPERS ============ */
+const Storage = {
+  _mem: {},
+  set(key, val) {
+    try { localStorage.setItem(key, val); return true; } catch (e) {
+      this._mem[key] = val; return false;
+    }
+  },
+  get(key) {
+    try { return localStorage.getItem(key); } catch (e) {
+      return this._mem[key] || null;
+    }
+  },
+  remove(key) {
+    try { localStorage.removeItem(key); } catch (e) { delete this._mem[key]; }
+  }
+};
+const Session = {
+  _mem: {},
+  set(key, val) {
+    try { sessionStorage.setItem(key, val); return true; } catch (e) {
+      this._mem[key] = val; return false;
+    }
+  },
+  get(key) {
+    try { return sessionStorage.getItem(key); } catch (e) {
+      return this._mem[key] || null;
+    }
+  },
+  remove(key) {
+    try { sessionStorage.removeItem(key); } catch (e) { delete this._mem[key]; }
+  }
+};
+
+/* ============ FATAL ERROR HANDLER ============ */
+window.addEventListener('error', function(e) {
+  const el = document.getElementById('fatalError');
+  if (el) {
+    el.style.display = 'block';
+    el.textContent = '⚠️ ΣΦΑΛΜΑ JS: ' + e.message + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno;
+  }
+  console.error('Fatal:', e.error || e.message);
+});
+window.addEventListener('unhandledrejection', function(e) {
+  console.error('Unhandled promise:', e.reason);
+});
+
+/* ============ STATE ============ */
+const DEFAULT_STATE = {
+  config: {
+    userCode: '7777',
+    adminCode: '9999',
+    jsonbinKey: '',
+    jsonbinBin: '',
+    syncEnabled: false
+  },
+  data: {
+    electoral: [],
+    leaves: {
+      pasxa: { groups: ['ΓΚΡΟΥΠ ΠΑΣΧΑ', 'ΑΛΛΟ ΓΚΡΟΥΠ'], entries: {} },
+      proto: { groups: ['ΓΚΡΟΥΠ ΠΡΩΤΟΧΡΟΝΙΑ', 'ΑΛΛΟ ΓΚΡΟΥΠ'], entries: {} }
+    },
+    customTabs: []
+  }
+};
+
+let state;
+let role = null;
+let currentSubTab = 'pasxa';
+let confirmCallback = null;
+
+function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+function ensureState() {
+  if (!state || typeof state !== 'object') state = deepClone(DEFAULT_STATE);
+  if (!state.config) state.config = deepClone(DEFAULT_STATE.config);
+  if (!state.data) state.data = deepClone(DEFAULT_STATE.data);
+  if (!state.data.electoral) state.data.electoral = [];
+  if (!state.data.leaves) state.data.leaves = deepClone(DEFAULT_STATE.data.leaves);
+  if (!state.data.leaves.pasxa) state.data.leaves.pasxa = { groups: ['ΓΚΡΟΥΠ ΠΑΣΧΑ', 'ΑΛΛΟ ΓΚΡΟΥΠ'], entries: {} };
+  if (!state.data.leaves.proto) state.data.leaves.proto = { groups: ['ΓΚΡΟΥΠ ΠΡΩΤΟΧΡΟΝΙΑ', 'ΑΛΛΟ ΓΚΡΟΥΠ'], entries: {} };
+  if (!state.data.customTabs) state.data.customTabs = [];
+  if (!state.config.userCode) state.config.userCode = '7777';
+  if (!state.config.adminCode) state.config.adminCode = '9999';
+}
+
+const LS_KEY = 'gkaras_app_state';
+
+function saveLocal() { Storage.set(LS_KEY, JSON.stringify(state)); }
+
+function loadLocal() {
+  try {
+    const raw = Storage.get(LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state = parsed;
+      ensureState();
+    } else {
+      state = deepClone(DEFAULT_STATE);
+    }
+  } catch (e) {
+    console.error('loadLocal', e);
+    state = deepClone(DEFAULT_STATE);
+  }
+}
+
+async function saveCloud() {
+  saveLocal();
+  if (!state.config.jsonbinKey) { updateSyncBadge(); return false; }
+  const headers = {
+    'Content-Type': 'application/json',
+    'X-Master-Key': state.config.jsonbinKey
+  };
+  try {
+    if (!state.config.jsonbinBin) {
+      const res = await fetch('https://api.jsonbin.io/v3/b', { method: 'POST', headers, body: JSON.stringify(state) });
+      if (!res.ok) throw new Error('POST ' + res.status);
+      const j = await res.json();
+      state.config.jsonbinBin = j.metadata.id;
+      saveLocal();
+      updateSyncBadge();
+      return true;
+    } else {
+      const res = await fetch('https://api.jsonbin.io/v3/b/' + state.config.jsonbinBin, { method: 'PUT', headers, body: JSON.stringify(state) });
+      if (!res.ok) throw new Error('PUT ' + res.status);
+      updateSyncBadge();
+      return true;
+    }
+  } catch (e) {
+    console.error('saveCloud', e);
+    updateSyncBadge();
+    return false;
+  }
+}
+
+async function loadCloud() {
+  if (!state.config.jsonbinKey || !state.config.jsonbinBin) return false;
+  try {
+    const res = await fetch('https://api.jsonbin.io/v3/b/' + state.config.jsonbinBin + '/latest', {
+      headers: { 'X-Master-Key': state.config.jsonbinKey }
+    });
+    if (!res.ok) return false;
+    const j = await res.json();
+    if (j.record) {
+      state = j.record;
+      ensureState();
+      saveLocal();
+      updateSyncBadge();
+      return true;
+    }
+  } catch (e) { console.error('loadCloud', e); }
+  return false;
+}
+
+function updateSyncBadge() {
+  const el = document.getElementById('syncBadge');
+  if (!el) return;
+  if (state && state.config && state.config.jsonbinKey && state.config.jsonbinBin) {
+    el.textContent = '☁️ Synced';
+    el.classList.remove('offline');
+  } else {
+    el.textContent = '💾 Local';
+    el.classList.add('offline');
+  }
+}
+
+/* ============ TOAST / CONFIRM ============ */
+function toast(msg, type) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (type === 'error' ? ' error' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+function askConfirm(title, msg, cb) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  confirmCallback = cb;
+  document.getElementById('confirmModal').classList.add('show');
+}
+function confirmYes() {
+  document.getElementById('confirmModal').classList.remove('show');
+  if (confirmCallback) { confirmCallback(); confirmCallback = null; }
+}
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+/* ============ LOGIN ============ */
+function doLogin() {
+  const input = document.getElementById('loginCode');
+  const code = (input.value || '').trim();
+  const err = document.getElementById('loginErr');
+  err.textContent = '';
+
+  console.log('[LOGIN] typed:', JSON.stringify(code), 'expected admin:', state.config.adminCode, 'user:', state.config.userCode);
+
+  if (!code) {
+    err.textContent = '⚠️ Γράψε κωδικό';
+    return;
+  }
+
+  const isAdmin = (code === String(state.config.adminCode));
+  const isUser = (code === String(state.config.userCode));
+
+  if (isAdmin) {
+    role = 'admin';
+    Session.set('role', 'admin');
+    enterApp();
+    return;
+  }
+  if (isUser) {
+    role = 'user';
+    Session.set('role', 'user');
+    enterApp();
+    return;
+  }
+  err.textContent = '❌ Λάθος κωδικός (' + code + ')';
+  input.value = '';
+  input.focus();
+}
+
+function enterApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'block';
+  document.getElementById('roleBadge').textContent = role === 'admin' ? 'ADMIN' : 'USER';
+  document.getElementById('roleBadge').className = 'role-badge ' + role;
+  document.getElementById('adminBtn').style.display = (role === 'admin') ? 'inline-block' : 'none';
+  updateSyncBadge();
+  renderTabs();
+}
+
+function logout() {
+  askConfirm('Έξοδος', 'Σίγουρα θέλεις να βγεις;', () => {
+    role = null;
+    Session.remove('role');
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('mainApp').style.display = 'none';
+    document.getElementById('loginCode').value = '';
+    document.getElementById('loginErr').textContent = '';
+    document.getElementById('adminBtn').style.display = 'none';
+  });
+}
+
+function resetStorage() {
+  askConfirm('Reset', 'Να διαγραφούν ΟΛΑ τα αποθηκευμένα δεδομένα (κωδικοί, εγγραφές) και να επανέλθει στις εργοστασιακές ρυθμίσεις;', () => {
+    Storage.remove(LS_KEY);
+    Session.remove('role');
+    state = deepClone(DEFAULT_STATE);
+    toast('✓ Reset ολοκληρώθηκε');
+    setTimeout(() => location.reload(), 500);
+  });
+}
+
+/* ============ TABS ============ */
+function renderTabs() {
+  const bar = document.getElementById('mainTabBar');
+  const content = document.getElementById('mainContent');
+  bar.innerHTML = '';
+  content.innerHTML = '';
+
+  addTab('electoral', '🗳️ ΤΟΠΟΣ ΑΣΚΗΣΗΣ ΕΚΛΟΓΙΚΟΥ ΔΙΚΑΙΩΜΑΤΟΣ', renderElectoralTab);
+  addTab('leaves', '🎉 ΕΠΙΛΟΓΗ ΓΚΡΟΥΠ ΑΔΕΙΩΝ', renderLeavesTab);
+  (state.data.customTabs || []).forEach(ct => {
+    addTab('custom_' + ct.id, '📌 ' + ct.name, () => renderCustomTab(ct));
+  });
+
+  const firstTab = bar.querySelector('.tab-btn');
+  if (firstTab) firstTab.click();
+}
+
+function addTab(id, label, renderFn) {
+  const bar = document.getElementById('mainTabBar');
+  const btn = document.createElement('button');
+  btn.className = 'tab-btn';
+  btn.textContent = label;
+  btn.dataset.tabId = id;
+  btn.onclick = () => {
+    bar.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const content = document.getElementById('mainContent');
+    content.innerHTML = '';
+    try { renderFn(content); } catch (e) {
+      console.error('renderFn error', e);
+      content.innerHTML = '<div class="card"><h2>⚠️ Σφάλμα</h2><pre style="color:#ef4444;white-space:pre-wrap;font-size:12px;">' + esc(e.message) + '</pre></div>';
+    }
+  };
+  bar.appendChild(btn);
+}
+
+/* ============ TAB 1: ELECTORAL ============ */
+function renderElectoralTab(container) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <h2>🗳️ ΤΟΠΟΣ ΑΣΚΗΣΗΣ ΕΚΛΟΓΙΚΟΥ ΔΙΚΑΙΩΜΑΤΟΣ</h2>
+    <div class="info-banner">Καταχώρησε τα στοιχεία σου. Τα πεδία με <span style="color:#ef4444;">*</span> είναι υποχρεωτικά.</div>
+    <div class="form-grid">
+      <div class="field"><label>Βαθμός <span class="req">*</span></label><input type="text" id="el_vathmos" placeholder="π.χ. Λοχίας"></div>
+      <div class="field"><label>Ονοματεπώνυμο <span class="req">*</span></label><input type="text" id="el_onoma" placeholder="π.χ. Ιωάννης Παπαδόπουλος"></div>
+      <div class="field"><label>Τόπος Προτίμησης <span class="req">*</span></label><input type="text" id="el_topos" placeholder="π.χ. Δήμος Αθηναίων"></div>
+      <div class="field"><label>Τηλέφωνο (προαιρετικό)</label><input type="tel" id="el_tilefono" placeholder="π.χ. 6900000000"></div>
+      <div class="field"><label>Α.Μ. (προαιρετικό)</label><input type="text" id="el_am" placeholder="π.χ. 123456"></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-green" onclick="submitElectoral()">➕ Καταχώρηση</button>
+      <button class="btn btn-yellow" onclick="exportElectoralExcel()">📊 Excel</button>
+      <button class="btn btn-blue" onclick="exportElectoralWord()">📄 Word</button>
+    </div>
+    <h3 style="color:#fbbf24;font-size:15px;margin:20px 0 8px;">Καταχωρημένα:</h3>
+    <div id="el_table_wrap" class="data-table-wrap"></div>
+  `;
+  container.appendChild(card);
+  renderElectoralTable();
+}
+
+function renderElectoralTable() {
+  const wrap = document.getElementById('el_table_wrap');
+  if (!wrap) return;
+  const entries = state.data.electoral || [];
+  const headers = ['#', 'Βαθμός', 'Ονοματεπώνυμο', 'Τόπος', 'Τηλέφωνο', 'Α.Μ.', ''];
+  let html = '<table class="data-table"><thead><tr>';
+  headers.forEach(h => html += `<th>${h}</th>`);
+  html += '</tr></thead><tbody>';
+  if (entries.length === 0) {
+    html += `<tr><td colspan="${headers.length}" class="empty">Δεν υπάρχουν καταχωρήσεις.</td></tr>`;
+  } else {
+    entries.forEach((e, i) => {
+      html += `<tr><td class="row-num">${i+1}</td><td>${esc(e.vathmos||'-')}</td><td>${esc(e.onoma||'-')}</td><td>${esc(e.topos||'-')}</td><td>${esc(e.tilefono||'-')}</td><td>${esc(e.am||'-')}</td><td>${role==='admin'?`<button class="del-btn" onclick="deleteElectoral(${i})">🗑️</button>`:''}</td></tr>`;
+    });
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+async function submitElectoral() {
+  const vathmos = document.getElementById('el_vathmos').value.trim();
+  const onoma = document.getElementById('el_onoma').value.trim();
+  const topos = document.getElementById('el_topos').value.trim();
+  const tilefono = document.getElementById('el_tilefono').value.trim();
+  const am = document.getElementById('el_am').value.trim();
+  if (!vathmos || !onoma || !topos) { toast('Συμπλήρωσε τα υποχρεωτικά', 'error'); return; }
+  state.data.electoral.push({ vathmos, onoma, topos, tilefono, am });
+  await saveCloud();
+  renderElectoralTable();
+  ['el_vathmos','el_onoma','el_topos','el_tilefono','el_am'].forEach(id => document.getElementById(id).value = '');
+  toast('✓ Καταχωρήθηκε');
+}
+
+function deleteElectoral(i) {
+  askConfirm('Διαγραφή', 'Να διαγραφεί η εγγραφή #' + (i+1) + ';', async () => {
+    state.data.electoral.splice(i, 1);
+    await saveCloud();
+    renderElectoralTable();
+    toast('✓ Διαγράφηκε');
+  });
+}
+
+/* ============ TAB 2: LEAVES ============ */
+function renderLeavesTab(container) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <h2>🎉 ΕΠΙΛΟΓΗ ΓΚΡΟΥΠ ΑΔΕΙΩΝ</h2>
+    <div class="sub-tab-bar">
+      <button class="sub-tab-btn active" onclick="switchSubTab('pasxa', this)">🎨 ΠΑΣΧΑ</button>
+      <button class="sub-tab-btn" onclick="switchSubTab('proto', this)">🎄 ΠΡΩΤΟΧΡΟΝΙΑ</button>
+    </div>
+    <div id="leavesContent"></div>
+  `;
+  container.appendChild(card);
+  switchSubTab('pasxa');
+}
+
+function switchSubTab(sub, btn) {
+  if (btn) {
+    document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  currentSubTab = sub;
+  renderLeavesGroups();
+}
+
+function renderLeavesGroups() {
+  const content = document.getElementById('leavesContent');
+  if (!content) return;
+  const subData = state.data.leaves[currentSubTab];
+  if (!subData) return;
+  let html = `<div class="info-banner">Διάλεξε ομάδα και συμπλήρωσε τα στοιχεία σου.</div><div class="groups-section">`;
+  subData.groups.forEach((group, idx) => {
+    const count = (subData.entries[group] || []).length;
+    html += `
+      <div class="group-card">
+        <h3>${esc(group)} <span class="group-count">${count}</span></h3>
+        <div class="field" style="margin-bottom:8px;"><label>Βαθμός <span class="req">*</span></label><input type="text" id="lv_vathmos_${idx}" placeholder="π.χ. Λοχίας"></div>
+        <div class="field" style="margin-bottom:8px;"><label>Ονοματεπώνυμο <span class="req">*</span></label><input type="text" id="lv_onoma_${idx}" placeholder="π.χ. Ιωάννης Παπαδόπουλος"></div>
+        <div class="field" style="margin-bottom:8px;"><label>Τηλέφωνο</label><input type="tel" id="lv_tilefono_${idx}"></div>
+        <div class="field" style="margin-bottom:8px;"><label>Α.Μ.</label><input type="text" id="lv_am_${idx}"></div>
+        <button class="btn btn-green btn-sm" onclick="submitLeave(${idx})">➕ Καταχώρηση</button>
+      </div>`;
+  });
+  html += '</div>';
+  content.innerHTML = html;
+  subData.groups.forEach((group, idx) => {
+    const entries = subData.entries[group] || [];
+    const wrap = document.createElement('div');
+    wrap.className = 'card';
+    wrap.style.marginTop = '20px';
+    wrap.innerHTML = `
+      <h2>📋 ${esc(group)} (${entries.length})</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <button class="btn btn-yellow btn-sm" onclick="exportGroupExcel('${esc(group).replace(/'/g,"\\'")}', ${idx})">📊 Excel</button>
+        <button class="btn btn-blue btn-sm" onclick="exportGroupWord('${esc(group).replace(/'/g,"\\'")}', ${idx})">📄 Word</button>
+      </div>
+      <div class="data-table-wrap" id="grp_wrap_${idx}"></div>`;
+    content.appendChild(wrap);
+    renderGroupTable(group, idx);
+  });
+}
+
+function renderGroupTable(group, idx) {
+  const wrap = document.getElementById('grp_wrap_' + idx);
+  if (!wrap) return;
+  const entries = state.data.leaves[currentSubTab].entries[group] || [];
+  const headers = ['#', 'Βαθμός', 'Ονοματεπώνυμο', 'Τηλέφωνο', 'Α.Μ.', ''];
+  let html = '<table class="data-table"><thead><tr>';
+  headers.forEach(h => html += `<th>${h}</th>`);
+  html += '</tr></thead><tbody>';
+  if (entries.length === 0) {
+    html += `<tr><td colspan="${headers.length}" class="empty">Καμία καταχώρηση.</td></tr>`;
+  } else {
+    entries.forEach((e, i) => {
+      html += `<tr><td class="row-num">${i+1}</td><td>${esc(e.vathmos||'-')}</td><td>${esc(e.onoma||'-')}</td><td>${esc(e.tilefono||'-')}</td><td>${esc(e.am||'-')}</td><td>${role==='admin'?`<button class="del-btn" onclick="deleteLeave(${idx},${i})">🗑️</button>`:''}</td></tr>`;
+    });
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+async function submitLeave(idx) {
+  const group = state.data.leaves[currentSubTab].groups[idx];
+  const vathmos = document.getElementById('lv_vathmos_' + idx).value.trim();
+  const onoma = document.getElementById('lv_onoma_' + idx).value.trim();
+  const tilefono = document.getElementById('lv_tilefono_' + idx).value.trim();
+  const am = document.getElementById('lv_am_' + idx).value.trim();
+  if (!vathmos || !onoma) { toast('Συμπλήρωσε βαθμό & όνομα', 'error'); return; }
+  if (!state.data.leaves[currentSubTab].entries[group]) state.data.leaves[currentSubTab].entries[group] = [];
+  state.data.leaves[currentSubTab].entries[group].push({ vathmos, onoma, tilefono, am });
+  await saveCloud();
+  renderLeavesGroups();
+  toast('✓ Καταχωρήθηκε');
+}
+
+function deleteLeave(idx, i) {
+  const group = state.data.leaves[currentSubTab].groups[idx];
+  askConfirm('Διαγραφή', 'Να διαγραφεί η εγγραφή #' + (i+1) + ';', async () => {
+    state.data.leaves[currentSubTab].entries[group].splice(i, 1);
+    await saveCloud();
+    renderLeavesGroups();
+    toast('✓ Διαγράφηκε');
+  });
+}
+
+/* ============ CUSTOM TABS ============ */
+function renderCustomTab(ct) {
+  const container = document.getElementById('mainContent');
+  const card = document.createElement('div');
+  card.className = 'card';
+  let formHtml = '';
+  ct.fields.forEach((f, i) => {
+    const req = f.required ? '<span class="req">*</span>' : '';
+    if (f.type === 'textarea') {
+      formHtml += `<div class="field"><label>${esc(f.label)} ${req}</label><textarea id="ct_${ct.id}_${i}"></textarea></div>`;
+    } else {
+      formHtml += `<div class="field"><label>${esc(f.label)} ${req}</label><input type="${f.type}" id="ct_${ct.id}_${i}"></div>`;
+    }
+  });
+  card.innerHTML = `
+    <h2>📌 ${esc(ct.name)}</h2>
+    <div class="form-grid">${formHtml}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-green" onclick="submitCustomTab('${ct.id}')">➕ Καταχώρηση</button>
+      <button class="btn btn-yellow" onclick="exportCustomExcel('${ct.id}')">📊 Excel</button>
+      <button class="btn btn-blue" onclick="exportCustomWord('${ct.id}')">📄 Word</button>
+    </div>
+    <h3 style="color:#fbbf24;font-size:15px;margin:20px 0 8px;">Καταχωρημένα:</h3>
+    <div id="ct_table_${ct.id}" class="data-table-wrap"></div>`;
+  container.appendChild(card);
+  renderCustomTable(ct);
+}
+
+function renderCustomTable(ct) {
+  const wrap = document.getElementById('ct_table_' + ct.id);
+  if (!wrap) return;
+  const entries = ct.entries || [];
+  const headers = ['#'].concat(ct.fields.map(f => f.label)).concat(['']);
+  let html = '<table class="data-table"><thead><tr>';
+  headers.forEach(h => html += `<th>${esc(h)}</th>`);
+  html += '</tr></thead><tbody>';
+  if (entries.length === 0) {
+    html += `<tr><td colspan="${headers.length}" class="empty">Καμία καταχώρηση.</td></tr>`;
+  } else {
+    entries.forEach((e, i) => {
+      html += `<tr><td class="row-num">${i+1}</td>`;
+      ct.fields.forEach(f => html += `<td>${esc(e[f.label]||'-')}</td>`);
+      html += `<td>${role==='admin'?`<button class="del-btn" onclick="deleteCustomEntry('${ct.id}',${i})">🗑️</button>`:''}</td></tr>`;
+    });
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+async function submitCustomTab(ctId) {
+  const ct = state.data.customTabs.find(t => t.id === ctId);
+  if (!ct) return;
+  const entry = {};
+  for (let i = 0; i < ct.fields.length; i++) {
+    const f = ct.fields[i];
+    const val = document.getElementById(`ct_${ct.id}_${i}`).value.trim();
+    if (f.required && !val) { toast('Συμπλήρωσε: ' + f.label, 'error'); return; }
+    entry[f.label] = val;
+  }
+  if (!ct.entries) ct.entries = [];
+  ct.entries.push(entry);
+  await saveCloud();
+  renderCustomTab(ct);
+  toast('✓ Καταχωρήθηκε');
+}
+
+function deleteCustomEntry(ctId, i) {
+  const ct = state.data.customTabs.find(t => t.id === ctId);
+  if (!ct) return;
+  askConfirm('Διαγραφή', 'Να διαγραφεί η εγγραφή #' + (i+1) + ';', async () => {
+    ct.entries.splice(i, 1);
+    await saveCloud();
+    renderCustomTab(ct);
+    toast('✓ Διαγράφηκε');
+  });
+}
+
+/* ============ EXPORT ============ */
+const PALETTES = [
+  { bg: '#a855f7', text: '#ffffff', alt: '#e9d5ff', border: '#7c3aed' },
+  { bg: '#fbbf24', text: '#000000', alt: '#fef3c7', border: '#d97706' },
+  { bg: '#3b82f6', text: '#ffffff', alt: '#dbeafe', border: '#2563eb' },
+  { bg: '#22c55e', text: '#ffffff', alt: '#dcfce7', border: '#16a34a' },
+  { bg: '#ec4899', text: '#ffffff', alt: '#fce7f3', border: '#db2777' },
+  { bg: '#06b6d4', text: '#000000', alt: '#cffafe', border: '#0891b2' }
+];
+
+function makeHtmlTable(title, headers, rows, palette) {
+  const p = palette || PALETTES[Math.floor(Math.random() * PALETTES.length)];
+  let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>
+    body { font-family: Arial, sans-serif; }
+    h1 { color: ${p.bg}; font-size: 18px; margin-bottom: 12px; }
+    table { border-collapse: collapse; width: 100%; }
+    th { background: ${p.bg}; color: ${p.text}; padding: 10px; font-weight: bold; border: 2px solid ${p.border}; text-align: left; font-size: 12px; }
+    td { padding: 8px 10px; border: 1px solid ${p.border}; font-size: 12px; }
+  </style></head><body><h1>${esc(title)}</h1><table><thead><tr>`;
+  headers.forEach(h => html += `<th>${esc(h)}</th>`);
+  html += '</tr></thead><tbody>';
+  rows.forEach((row, ri) => {
+    html += '<tr>';
+    row.forEach(cell => html += `<td style="background:${ri%2===0?'#ffffff':p.alt}">${esc(String(cell))}</td>`);
+    html += '</tr>';
+  });
+  html += '</tbody></table></body></html>';
+  return html;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportExcel(title, headers, rows, filename) {
+  const html = makeHtmlTable(title, headers, rows);
+  const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  downloadBlob(blob, filename + '.xls');
+  toast('📊 Εξαγωγή: ' + filename + '.xls');
+}
+
+function exportWord(title, headers, rows, filename) {
+  const html = makeHtmlTable(title, headers, rows);
+  const blob = new Blob(['\ufeff' + html], { type: 'application/msword;charset=utf-8' });
+  downloadBlob(blob, filename + '.doc');
+  toast('📄 Εξαγωγή: ' + filename + '.doc');
+}
+
+function collectAllTables() {
+  const items = [];
+  if (state.data.electoral.length > 0) {
+    items.push({ title: 'ΤΟΠΟΣ ΑΣΚΗΣΗΣ ΕΚΛΟΓΙΚΟΥ ΔΙΚΑΙΩΜΑΤΟΣ', filename: 'electoral',
+      headers: ['#', 'Βαθμός', 'Ονοματεπώνυμο', 'Τόπος', 'Τηλέφωνο', 'Α.Μ.'],
+      rows: state.data.electoral.map((e, i) => [i+1, e.vathmos, e.onoma, e.topos, e.tilefono||'-', e.am||'-']) });
+  }
+  ['pasxa', 'proto'].forEach(sub => {
+    const sd = state.data.leaves[sub];
+    if (!sd) return;
+    sd.groups.forEach(group => {
+      const entries = sd.entries[group] || [];
+      if (entries.length > 0) {
+        items.push({ title: (sub === 'pasxa' ? 'ΠΑΣΧΑ' : 'ΠΡΩΤΟΧΡΟΝΙΑ') + ' - ' + group,
+          filename: sub + '_' + group.replace(/\s+/g, '_'),
+          headers: ['#', 'Βαθμός', 'Ονοματεπώνυμο', 'Τηλέφωνο', 'Α.Μ.'],
+          rows: entries.map((e, i) => [i+1, e.vathmos, e.onoma, e.tilefono||'-', e.am||'-']) });
+      }
+    });
+  });
+  state.data.customTabs.forEach(ct => {
+    if ((ct.entries || []).length > 0) {
+      items.push({ title: ct.name, filename: 'custom_' + ct.id,
+        headers: ['#'].concat(ct.fields.map(f => f.label)),
+        rows: ct.entries.map((e, i) => [i+1].concat(ct.fields.map(f => e[f.label]||'-'))) });
+    }
+  });
+  return items;
+}
+
+function exportAllExcel() {
+  const items = collectAllTables();
+  if (items.length === 0) { toast('Καμία εγγραφή', 'error'); return; }
+  items.forEach(it => exportExcel(it.title, it.headers, it.rows, it.filename));
+}
+function exportAllWord() {
+  const items = collectAllTables();
+  if (items.length === 0) { toast('Καμία εγγραφή', 'error'); return; }
+  let body = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>body{font-family:Arial}h1{color:#a855f7;font-size:20px;margin-top:20px}table{border-collapse:collapse;width:100%;margin-bottom:30px}th{background:#a855f7;color:#fff;padding:10px;font-weight:bold;border:2px solid #7c3aed;text-align:left;font-size:12px}td{padding:8px 10px;border:1px solid #7c3aed;font-size:12px}</style></head><body>';
+  items.forEach(it => {
+    body += `<h1>${esc(it.title)}</h1><table><thead><tr>`;
+    it.headers.forEach(h => body += `<th>${esc(h)}</th>`);
+    body += '</tr></thead><tbody>';
+    it.rows.forEach((row, ri) => {
+      body += '<tr>';
+      row.forEach(cell => body += `<td style="background:${ri%2===0?'#ffffff':'#e9d5ff'}">${esc(String(cell))}</td>`);
+      body += '</tr>';
+    });
+    body += '</tbody></table>';
+  });
+  body += '</body></html>';
+  const blob = new Blob(['\ufeff' + body], { type: 'application/msword;charset=utf-8' });
+  downloadBlob(blob, 'GKARAS_ALL_TABLES.doc');
+  toast('📄 Εξαγωγή σε Word');
+}
+
+function exportElectoralExcel() {
+  if (state.data.electoral.length === 0) { toast('Καμία εγγραφή', 'error'); return; }
+  exportExcel('ΤΟΠΟΣ ΑΣΚΗΣΗΣ ΕΚΛΟΓΙΚΟΥ ΔΙΚΑΙΩΜΑΤΟΣ', ['#', 'Βαθμός', 'Ονοματεπώνυμο', 'Τόπος', 'Τηλέφωνο', 'Α.Μ.'],
+    state.data.electoral.map((e, i) => [i+1, e.vathmos, e.onoma, e.topos, e.tilefono||'-', e.am||'-']), 'electoral');
+}
+function exportElectoralWord() {
+  if (state.data.electoral.length === 0) { toast('Καμία εγγραφή', 'error'); return; }
+  exportWord('ΤΟΠΟΣ ΑΣΚΗΣΗΣ ΕΚΛΟΓΙΚΟΥ ΔΙΚΑΙΩΜΑΤΟΣ', ['#', 'Βαθμός', 'Ονοματεπώνυμο', 'Τόπος', 'Τηλέφωνο', 'Α.Μ.'],
+    state.data.electoral.map((e, i) => [i+1, e.vathmos, e.onoma, e.topos, e.tilefono||'-', e.am||'-']), 'electoral');
+}
+function exportGroupExcel(group, idx) {
+  const entries = state.data.leaves[currentSubTab].entries[group] || [];
+  if (entries.length === 0) { toast('Καμία εγγραφή', 'error'); return; }
+  exportExcel((currentSubTab==='pasxa'?'ΠΑΣΧΑ':'ΠΡΩΤΟΧΡΟΝΙΑ') + ' - ' + group,
+    ['#', 'Βαθμός', 'Ονοματεπώνυμο', 'Τηλέφωνο', 'Α.Μ.'],
+    entries.map((e, i) => [i+1, e.vathmos, e.onoma, e.tilefono||'-', e.am||'-']),
+    currentSubTab + '_' + group.replace(/\s+/g, '_'));
+}
+function exportGroupWord(group, idx) {
+  const entries = state.data.leaves[currentSubTab].entries[group] || [];
+  if (entries.length === 0) { toast('Καμία εγγραφή', 'error'); return; }
+  exportWord((currentSubTab==='pasxa'?'ΠΑΣΧΑ':'ΠΡΩΤΟΧΡΟΝΙΑ') + ' - ' + group,
+    ['#', 'Βαθμός', 'Ονοματεπώνυμο', 'Τηλέφωνο', 'Α.Μ.'],
+    entries.map((e, i) => [i+1, e.vathmos, e.onoma, e.tilefono||'-', e.am||'-']),
+    currentSubTab + '_' + group.replace(/\s+/g, '_'));
+}
+function exportCustomExcel(ctId) {
+  const ct = state.data.customTabs.find(t => t.id === ctId);
+  if (!ct || (ct.entries||[]).length === 0) { toast('Καμία εγγραφή', 'error'); return; }
+  exportExcel(ct.name, ['#'].concat(ct.fields.map(f => f.label)),
+    ct.entries.map((e, i) => [i+1].concat(ct.fields.map(f => e[f.label]||'-'))), 'custom_' + ct.id);
+}
+function exportCustomWord(ctId) {
+  const ct = state.data.customTabs.find(t => t.id === ctId);
+  if (!ct || (ct.entries||[]).length === 0) { toast('Καμία εγγραφή', 'error'); return; }
+  exportWord(ct.name, ['#'].concat(ct.fields.map(f => f.label)),
+    ct.entries.map((e, i) => [i+1].concat(ct.fields.map(f => e[f.label]||'-'))), 'custom_' + ct.id);
+}
+
+/* ============ ADMIN ============ */
+function openAdmin() {
+  if (role !== 'admin') { toast('Μόνο διαχειριστής', 'error'); return; }
+  document.getElementById('newUserCode').value = state.config.userCode;
+  document.getElementById('newAdminCode').value = state.config.adminCode;
+  document.getElementById('jsonbinKey').value = state.config.jsonbinKey || '';
+  document.getElementById('jsonbinBin').value = state.config.jsonbinBin || '';
+  renderCustomFieldsList();
+  renderCustomTabsList();
+  renderGroupManage();
+  document.getElementById('adminModal').classList.add('show');
+}
+
+function showAdminSection(name) {
+  const ids = { codes: 'adminCodes', cloud: 'adminCloud', groups: 'adminGroups', custom: 'adminCustom', export: 'adminExport' };
+  Object.values(ids).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  const target = document.getElementById(ids[name]);
+  if (target) target.style.display = 'block';
+}
+
+async function saveCodes() {
+  const u = document.getElementById('newUserCode').value.trim();
+  const a = document.getElementById('newAdminCode').value.trim();
+  if (!u || !a) { toast('Συμπλήρωσε και τους δύο', 'error'); return; }
+  if (u === a) { toast('Πρέπει να διαφέρουν', 'error'); return; }
+  state.config.userCode = u;
+  state.config.adminCode = a;
+  await saveCloud();
+  toast('✓ Κωδικοί αποθηκεύτηκαν');
+}
+
+async function saveCloudConfig() {
+  const key = document.getElementById('jsonbinKey').value.trim();
+  const bin = document.getElementById('jsonbinBin').value.trim();
+  state.config.jsonbinKey = key;
+  state.config.jsonbinBin = bin;
+  state.config.syncEnabled = !!key;
+  if (key && !bin) {
+    await saveCloud();
+    document.getElementById('jsonbinBin').value = state.config.jsonbinBin || '';
+    toast('✓ Δημιουργήθηκε bin: ' + (state.config.jsonbinBin || 'Σφάλμα'));
+  } else {
+    await saveCloud();
+    toast('✓ Αποθηκεύτηκαν');
+  }
+  updateSyncBadge();
+}
+
+async function testCloud() {
+  const ok = await loadCloud();
+  if (ok) toast('✓ Σύνδεση OK');
+  else toast('❌ Αποτυχία', 'error');
+}
+
+function renderGroupManage() {
+  const sub = document.getElementById('groupSubCat').value;
+  const subData = state.data.leaves[sub];
+  const list = document.getElementById('groupManageList');
+  if (!list || !subData) return;
+  let html = '';
+  subData.groups.forEach((g, i) => {
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:8px;margin-bottom:6px;"><span>${esc(g)}</span><button class="del-btn" onclick="removeGroup('${sub}',${i})">🗑️</button></div>`;
+  });
+  list.innerHTML = html || '<div style="color:#888;font-style:italic;">Καμία ομάδα</div>';
+}
+
+async function addGroup() {
+  const sub = document.getElementById('groupSubCat').value;
+  const name = prompt('Όνομα νέας ομάδας:');
+  if (!name || !name.trim()) return;
+  if (state.data.leaves[sub].groups.includes(name.trim())) { toast('Υπάρχει ήδη', 'error'); return; }
+  state.data.leaves[sub].groups.push(name.trim());
+  if (!state.data.leaves[sub].entries[name.trim()]) state.data.leaves[sub].entries[name.trim()] = [];
+  await saveCloud();
+  renderGroupManage();
+  toast('✓ Προστέθηκε');
+}
+
+function removeGroup(sub, i) {
+  const name = state.data.leaves[sub].groups[i];
+  askConfirm('Διαγραφή', 'Να διαγραφεί η ομάδα "' + name + '" και οι εγγραφές της;', async () => {
+    state.data.leaves[sub].groups.splice(i, 1);
+    delete state.data.leaves[sub].entries[name];
+    await saveCloud();
+    renderGroupManage();
+    toast('✓ Διαγράφηκε');
+  });
+}
+
+let customFieldsDraft = [];
+function renderCustomFieldsList() {
+  const list = document.getElementById('customFieldsList');
+  if (!list) return;
+  let html = '';
+  customFieldsDraft.forEach((f, i) => {
+    html += `<div style="display:flex;gap:8px;align-items:center;background:rgba(0,0,0,0.3);padding:8px;border-radius:8px;margin-bottom:6px;"><span style="flex:1;font-size:13px;">${esc(f.label)} <span style="color:#888;">(${f.type}${f.required?', req':''})</span></span><button class="del-btn" onclick="removeCustomField(${i})">🗑️</button></div>`;
+  });
+  list.innerHTML = html || '<div style="color:#888;font-style:italic;font-size:13px;">Πρόσθεσε τουλάχιστον ένα πεδίο.</div>';
+}
+function addCustomField() {
+  const label = prompt('Όνομα πεδίου:');
+  if (!label || !label.trim()) return;
+  const type = prompt('Τύπος (text/number/tel/email/textarea):', 'text') || 'text';
+  const required = confirm('Υποχρεωτικό;');
+  customFieldsDraft.push({ label: label.trim(), type, required });
+  renderCustomFieldsList();
+}
+function removeCustomField(i) { customFieldsDraft.splice(i, 1); renderCustomFieldsList(); }
+
+async function createCustomTab() {
+  const name = document.getElementById('customTabName').value.trim();
+  if (!name) { toast('Δώσε όνομα', 'error'); return; }
+  if (customFieldsDraft.length === 0) { toast('Πρόσθεσε πεδία', 'error'); return; }
+  const id = Date.now().toString(36);
+  state.data.customTabs.push({ id, name, fields: customFieldsDraft.slice(), entries: [] });
+  await saveCloud();
+  customFieldsDraft = [];
+  document.getElementById('customTabName').value = '';
+  renderCustomFieldsList();
+  renderCustomTabsList();
+  renderTabs();
+  toast('✓ Δημιουργήθηκε');
+}
+
+function renderCustomTabsList() {
+  const list = document.getElementById('customTabsList');
+  if (!list) return;
+  if (state.data.customTabs.length === 0) {
+    list.innerHTML = '<div style="color:#888;font-style:italic;font-size:13px;">Καμία custom καρτέλα</div>';
+    return;
+  }
+  let html = '';
+  state.data.customTabs.forEach(ct => {
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:8px;margin-bottom:6px;"><span style="font-size:13px;">📌 ${esc(ct.name)} <span style="color:#888;">(${ct.fields.length} πεδία, ${(ct.entries||[]).length} εγγραφές)</span></span><button class="del-btn" onclick="removeCustomTab('${ct.id}')">🗑️</button></div>`;
+  });
+  list.innerHTML = html;
+}
+
+function removeCustomTab(id) {
+  const ct = state.data.customTabs.find(t => t.id === id);
+  if (!ct) return;
+  askConfirm('Διαγραφή', 'Να διαγραφεί η καρτέλα "' + ct.name + '";', async () => {
+    state.data.customTabs = state.data.customTabs.filter(t => t.id !== id);
+    await saveCloud();
+    renderCustomTabsList();
+    renderTabs();
+    toast('✓ Διαγράφηκε');
+  });
+}
+
+/* ============ HELPERS ============ */
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* ============ INIT ============ */
+(function init() {
+  try {
+    loadLocal();
+    console.log('[INIT] state loaded. adminCode:', state.config.adminCode, 'userCode:', state.config.userCode);
+
+    const dbg = document.getElementById('debugInfo');
+    if (dbg) {
+      dbg.textContent = 'Storage OK · Admin: ' + state.config.adminCode + ' · User: ' + state.config.userCode;
+    }
+
+    // Show/hide password toggle
+    const showPw = document.getElementById('showPw');
+    const pwInput = document.getElementById('loginCode');
+    if (showPw && pwInput) {
+      showPw.addEventListener('change', function() {
+        pwInput.type = this.checked ? 'text' : 'password';
+      });
+    }
+
+    // Login button
+    const loginBtn = document.getElementById('loginBtn');
+    if (loginBtn) loginBtn.addEventListener('click', doLogin);
+
+    // Enter key
+    if (pwInput) {
+      pwInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); doLogin(); }
+      });
+      setTimeout(function() { try { pwInput.focus(); } catch (e) {} }, 100);
+    }
+
+    // Auto-login if session role exists
+    const savedRole = Session.get('role');
+    if (savedRole === 'admin' || savedRole === 'user') {
+      role = savedRole;
+      console.log('[INIT] auto-login as', role);
+      enterApp();
+    }
+  } catch (e) {
+    console.error('INIT ERROR:', e);
+    const el = document.getElementById('fatalError');
+    if (el) { el.style.display = 'block'; el.textContent = '⚠️ INIT ERROR: ' + e.message; }
+  }
+})();
+</script>
+</body>
+</html>
