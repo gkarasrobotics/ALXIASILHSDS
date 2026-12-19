@@ -169,12 +169,11 @@ table.data-table .empty { text-align: center; color: #888; padding: 28px; font-s
       <button class="btn btn-green" onclick="saveCodes()">💾 Αποθήκευση</button>
     </div>
     <div id="adminCloud" class="admin-section" style="display:none;">
-      <h3 style="color:#fbbf24;margin-bottom:12px;">☁️ JSONBin Ρυθμίσεις</h3>
-      <div class="info-banner">Δημιούργησε λογαριασμό στο <strong>jsonbin.io</strong> → πάρε το <strong>Master Key</strong> → βάλ' το εδώ.</div>
-      <div class="field" style="margin-bottom:10px;"><label>Master Key</label><input type="text" id="jsonbinKey" placeholder="$2a$10$..." autocomplete="off"></div>
-      <div class="field" style="margin-bottom:10px;"><label>Bin ID (προαιρετικό)</label><input type="text" id="jsonbinBin" placeholder="π.χ. 65a..." autocomplete="off"></div>
-      <button class="btn btn-green" onclick="saveCloudConfig()">💾 Αποθήκευση</button>
-      <button class="btn btn-blue" onclick="testCloud()" style="margin-left:8px;">🧪 Test</button>
+      <h3 style="color:#fbbf24;margin-bottom:12px;">☁️ Κεντρική αποθήκευση</h3>
+      <div class="info-banner">Η σύνδεση με το JSONBin γίνεται μέσω ασφαλούς διακομιστή Render. Το Master Key δεν αποθηκεύεται στον browser ούτε στον δημόσιο κώδικα GitHub.</div>
+      <p style="font-size:13px;color:#c084fc;margin-bottom:14px;">Κατάσταση: <strong id="cloudStatusText">Έλεγχος σύνδεσης...</strong></p>
+      <button class="btn btn-blue" onclick="testCloud()">🧪 Έλεγχος σύνδεσης</button>
+      <button class="btn btn-green" onclick="syncNow()" style="margin-left:8px;">☁️ Συγχρονισμός τώρα</button>
     </div>
     <div id="adminGroups" class="admin-section" style="display:none;">
       <h3 style="color:#fbbf24;margin-bottom:12px;">📁 Διαχείριση Ομάδων Αδειών</h3>
@@ -264,10 +263,7 @@ window.addEventListener('unhandledrejection', function(e) {
 const DEFAULT_STATE = {
   config: {
     userCode: '7777',
-    adminCode: '9999',
-    jsonbinKey: '',
-    jsonbinBin: '',
-    syncEnabled: false
+    adminCode: '9999'
   },
   data: {
     electoral: [],
@@ -297,6 +293,9 @@ function ensureState() {
   if (!state.data.customTabs) state.data.customTabs = [];
   if (!state.config.userCode) state.config.userCode = '7777';
   if (!state.config.adminCode) state.config.adminCode = '9999';
+  delete state.config.jsonbinKey;
+  delete state.config.jsonbinBin;
+  delete state.config.syncEnabled;
 }
 
 const LS_KEY = 'gkaras_app_state';
@@ -319,64 +318,119 @@ function loadLocal() {
   }
 }
 
-async function saveCloud() {
-  saveLocal();
-  if (!state.config.jsonbinKey) { updateSyncBadge(); return false; }
-  const headers = {
-    'Content-Type': 'application/json',
-    'X-Master-Key': state.config.jsonbinKey
-  };
-  try {
-    if (!state.config.jsonbinBin) {
-      const res = await fetch('https://api.jsonbin.io/v3/b', { method: 'POST', headers, body: JSON.stringify(state) });
-      if (!res.ok) throw new Error('POST ' + res.status);
-      const j = await res.json();
-      state.config.jsonbinBin = j.metadata.id;
-      saveLocal();
-      updateSyncBadge();
-      return true;
-    } else {
-      const res = await fetch('https://api.jsonbin.io/v3/b/' + state.config.jsonbinBin, { method: 'PUT', headers, body: JSON.stringify(state) });
-      if (!res.ok) throw new Error('PUT ' + res.status);
-      updateSyncBadge();
-      return true;
+const API_BASE = 'https://gkaras-robotics-api.onrender.com';
+let cloudConnected = false;
+let cloudSaveFailed = false;
+
+async function apiRequest(path, options = {}) {
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
     }
-  } catch (e) {
-    console.error('saveCloud', e);
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || ('HTTP ' + response.status));
+  }
+  return payload;
+}
+
+function cleanStateForCloud() {
+  const copy = deepClone(state);
+  // Never send legacy browser-held credentials to the server.
+  if (copy.config) {
+    delete copy.config.jsonbinKey;
+    delete copy.config.jsonbinBin;
+    delete copy.config.syncEnabled;
+  }
+  return copy;
+}
+
+async function saveCloud() {
+  saveLocal(); // Local fallback remains available if the network is down.
+  cloudSaveFailed = false;
+  try {
+    await apiRequest('/api/data', {
+      method: 'PUT',
+      body: JSON.stringify({ state: cleanStateForCloud() })
+    });
+    cloudConnected = true;
     updateSyncBadge();
+    return true;
+  } catch (e) {
+    cloudConnected = false;
+    cloudSaveFailed = true;
+    console.error('Cloud save failed:', e);
+    updateSyncBadge();
+    // Display the failure after any success toast from the calling form.
+    setTimeout(() => toast('❌ Δεν έγινε συγχρονισμός. Τα δεδομένα έμειναν τοπικά: ' + e.message, 'error'), 80);
     return false;
   }
 }
 
 async function loadCloud() {
-  if (!state.config.jsonbinKey || !state.config.jsonbinBin) return false;
   try {
-    const res = await fetch('https://api.jsonbin.io/v3/b/' + state.config.jsonbinBin + '/latest', {
-      headers: { 'X-Master-Key': state.config.jsonbinKey }
-    });
-    if (!res.ok) return false;
-    const j = await res.json();
-    if (j.record) {
-      state = j.record;
+    const result = await apiRequest('/api/data', { method: 'GET' });
+    if (result.record && result.record.config && result.record.data) {
+      state = result.record;
       ensureState();
+      // Remove old credentials from any previous local version.
+      delete state.config.jsonbinKey;
+      delete state.config.jsonbinBin;
+      delete state.config.syncEnabled;
       saveLocal();
-      updateSyncBadge();
-      return true;
+    } else {
+      // A newly created/empty JSONBin: seed it with this browser's local data.
+      await apiRequest('/api/data', {
+        method: 'PUT',
+        body: JSON.stringify({ state: cleanStateForCloud() })
+      });
     }
-  } catch (e) { console.error('loadCloud', e); }
-  return false;
+    cloudConnected = true;
+    updateSyncBadge();
+    return true;
+  } catch (e) {
+    cloudConnected = false;
+    console.error('Cloud load failed:', e);
+    updateSyncBadge();
+    return false;
+  }
 }
 
 function updateSyncBadge() {
   const el = document.getElementById('syncBadge');
-  if (!el) return;
-  if (state && state.config && state.config.jsonbinKey && state.config.jsonbinBin) {
-    el.textContent = '☁️ Synced';
-    el.classList.remove('offline');
+  const status = document.getElementById('cloudStatusText');
+  if (cloudConnected) {
+    if (el) {
+      el.textContent = '☁️ Synced';
+      el.classList.remove('offline');
+    }
+    if (status) status.textContent = 'Συνδεδεμένο με JSONBin μέσω Render';
   } else {
-    el.textContent = '💾 Local';
-    el.classList.add('offline');
+    if (el) {
+      el.textContent = '💾 Local / Offline';
+      el.classList.add('offline');
+    }
+    if (status) status.textContent = 'Δεν υπάρχει σύνδεση με τον διακομιστή';
   }
+}
+
+async function saveCloudConfig() {
+  await testCloud();
+}
+
+async function testCloud() {
+  const ok = await loadCloud();
+  if (ok) toast('✓ Η σύνδεση με την κεντρική αποθήκευση λειτουργεί');
+  else toast('❌ Αποτυχία σύνδεσης. Έλεγξε Render και ρυθμίσεις JSONBin.', 'error');
+  return ok;
+}
+
+async function syncNow() {
+  const ok = await saveCloud();
+  if (ok) toast('✓ Ο συγχρονισμός ολοκληρώθηκε');
 }
 
 /* ============ TOAST / CONFIRM ============ */
@@ -905,8 +959,6 @@ function openAdmin() {
   if (role !== 'admin') { toast('Μόνο διαχειριστής', 'error'); return; }
   document.getElementById('newUserCode').value = state.config.userCode;
   document.getElementById('newAdminCode').value = state.config.adminCode;
-  document.getElementById('jsonbinKey').value = state.config.jsonbinKey || '';
-  document.getElementById('jsonbinBin').value = state.config.jsonbinBin || '';
   renderCustomFieldsList();
   renderCustomTabsList();
   renderGroupManage();
@@ -935,26 +987,14 @@ async function saveCodes() {
 }
 
 async function saveCloudConfig() {
-  const key = document.getElementById('jsonbinKey').value.trim();
-  const bin = document.getElementById('jsonbinBin').value.trim();
-  state.config.jsonbinKey = key;
-  state.config.jsonbinBin = bin;
-  state.config.syncEnabled = !!key;
-  if (key && !bin) {
-    await saveCloud();
-    document.getElementById('jsonbinBin').value = state.config.jsonbinBin || '';
-    toast('✓ Δημιουργήθηκε bin: ' + (state.config.jsonbinBin || 'Σφάλμα'));
-  } else {
-    await saveCloud();
-    toast('✓ Αποθηκεύτηκαν');
-  }
-  updateSyncBadge();
+  return await testCloud();
 }
 
 async function testCloud() {
   const ok = await loadCloud();
-  if (ok) toast('✓ Σύνδεση OK');
-  else toast('❌ Αποτυχία', 'error');
+  if (ok) toast('✓ Η σύνδεση με την κεντρική αποθήκευση λειτουργεί');
+  else toast('❌ Αποτυχία σύνδεσης. Έλεγξε Render και ρυθμίσεις JSONBin.', 'error');
+  return ok;
 }
 
 function renderGroupManage() {
@@ -1060,17 +1100,28 @@ function esc(s) {
 }
 
 /* ============ INIT ============ */
-(function init() {
+(async function init() {
   try {
     loadLocal();
-    console.log('[INIT] state loaded. adminCode:', state.config.adminCode, 'userCode:', state.config.userCode);
 
-    const dbg = document.getElementById('debugInfo');
-    if (dbg) {
-      dbg.textContent = 'Storage OK · Admin: ' + state.config.adminCode + ' · User: ' + state.config.userCode;
+    // Remove any old key stored in localStorage by the previous version.
+    if (state.config) {
+      delete state.config.jsonbinKey;
+      delete state.config.jsonbinBin;
+      delete state.config.syncEnabled;
     }
 
-    // Show/hide password toggle
+    const dbg = document.getElementById('debugInfo');
+    if (dbg) dbg.textContent = 'Σύνδεση με κεντρική αποθήκευση...';
+
+    // Load the central data before allowing normal use of the application.
+    const connected = await loadCloud();
+    if (dbg) {
+      dbg.textContent = connected
+        ? 'Κεντρική αποθήκευση: ΣΥΝΔΕΔΕΜΕΝΗ'
+        : 'Προσωρινή τοπική λειτουργία – δεν υπάρχει σύνδεση με Render';
+    }
+
     const showPw = document.getElementById('showPw');
     const pwInput = document.getElementById('loginCode');
     if (showPw && pwInput) {
@@ -1079,11 +1130,9 @@ function esc(s) {
       });
     }
 
-    // Login button
     const loginBtn = document.getElementById('loginBtn');
     if (loginBtn) loginBtn.addEventListener('click', doLogin);
 
-    // Enter key
     if (pwInput) {
       pwInput.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') { e.preventDefault(); doLogin(); }
@@ -1091,17 +1140,18 @@ function esc(s) {
       setTimeout(function() { try { pwInput.focus(); } catch (e) {} }, 100);
     }
 
-    // Auto-login if session role exists
     const savedRole = Session.get('role');
     if (savedRole === 'admin' || savedRole === 'user') {
       role = savedRole;
-      console.log('[INIT] auto-login as', role);
       enterApp();
     }
   } catch (e) {
     console.error('INIT ERROR:', e);
     const el = document.getElementById('fatalError');
-    if (el) { el.style.display = 'block'; el.textContent = '⚠️ INIT ERROR: ' + e.message; }
+    if (el) {
+      el.style.display = 'block';
+      el.textContent = '⚠️ INIT ERROR: ' + e.message;
+    }
   }
 })();
 </script>
