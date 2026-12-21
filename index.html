@@ -125,8 +125,36 @@ table.data-table .empty { text-align: center; color: #888; padding: 28px; font-s
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 </head>
 <body>
-  <video src="BINTEO ΕΦΑΡΜΟΓΩΝ.mp4" controls width = "500px" autoplay muted ></video>
+  <div style="width:75%; max-width:900px; margin:30px auto; text-align:center;">
 
+    <h3 style="margin-bottom:15px; font-size:22px;">
+        ΒΙΝΤΕΟ ΕΦΑΡΜΟΓΩΝ
+    </h3>
+
+    <video
+        controls
+        preload="metadata"
+        style="
+            width:100%;
+            aspect-ratio:16/9;
+            object-fit:contain;
+            border-radius:14px;
+            display:block;
+            background:#111;
+            box-shadow:0 5px 20px rgba(0,0,0,0.20);
+        ">
+
+        <source src="./BINTEO%20ΕΦΑΡΜΟΓΩΝ.mp4" type="video/mp4">
+
+        Το πρόγραμμα περιήγησης δεν υποστηρίζει αναπαραγωγή βίντεο.
+
+    </video>
+
+    <p style="margin-top:12px; font-size:12px; color:#777;">
+        POWERED BY GKARAS ROBOTICS
+    </p>
+
+</div>
 <div id="fatalError" class="fatal-error" style="display:none"></div>
 
 <!-- ==================== LOGIN ==================== -->
